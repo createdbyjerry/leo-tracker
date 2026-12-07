@@ -1,186 +1,94 @@
-# Leo Tracker · Orbital Watch
+# Leo Tracker (Orbital Watch)
 
-A browser-based 3D tracker for Earth-observation satellites in low Earth orbit, with live or simulated weather under each satellite, an imaging outlook for the next ground-station pass, and the design system it's built on.
+A browser-based 3D tracker for Earth-observation satellites in low Earth orbit, with live weather under each satellite and an imaging outlook for the next ground-station pass. The repo is `leo-tracker`; the product inside it is called Orbital Watch.
 
-Orbital Watch propagates satellite positions from two-line element sets (TLEs), draws them around a sunlit globe, and shows each satellite's telemetry, orbit path, ground track and sensor swath. It checks the cloud cover the sensor is looking at and predicts whether the next pass over a ground station will produce a usable scene. Everything runs client-side; there's no backend.
+[![CI](https://github.com/createdbyjerry/leo-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/createdbyjerry/leo-tracker/actions/workflows/ci.yml)
+[![Pages](https://github.com/createdbyjerry/leo-tracker/actions/workflows/pages.yml/badge.svg)](https://createdbyjerry.github.io/leo-tracker/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Live demo:** `https://<your-username>.github.io/<repo-name>/`
-**Design system:** `https://<your-username>.github.io/<repo-name>/design-system.html`
+![Orbital Watch screenshot](docs/screenshot.png)
 
-> Replace `<your-username>` and `<repo-name>` above once Pages is enabled.
-
----
+**Live demo:** https://createdbyjerry.github.io/leo-tracker/
+**Design system:** https://createdbyjerry.github.io/leo-tracker/design-system/
 
 ## Features
+- **3D globe** with real sun lighting, a day/night terminator, an atmosphere rim and a star field. Ten Earth-observation satellites (optical, SAR, lidar) are propagated from two-line element sets (TLEs), with orbit path, ground track and sensor swath for the one you select.
+- **Mission clock with LIVE and SIM modes.** SIM runs an accelerated clock (1×, 60×, 300×, 1200×) with pause and jump-to-now, so you can watch passes and weather play out.
+- **Weather below the satellite.** Cloud cover, temperature, wind, precipitation, sun elevation and local solar time at the sub-satellite point, plus a 24-minute along-track cloud strip. LIVE uses Open-Meteo; SIM uses a procedural cloud model.
+- **Next-pass imaging outlook** over the ground station (default Seattle): AOS, LOS, max elevation and a verdict that combines the cloud forecast at AOS with sun angle and sensor type. SAR is all-weather, optical needs daylight and clear sky, lidar stops at cloud tops.
+- **Layers and map.** Blue Marble or yesterday's true-color mosaic from Terra MODIS, Suomi NPP or NOAA-20 VIIRS (NASA GIBS), a precipitation or cloud overlay, and an expandable 2D ground track with night shading. Conjunction alerts list tracked pairs within 900 km, and **Update TLEs** pulls current elements from CelesTrak.
+- **Living design system.** `/design-system/` renders every token straight from `tokens/tokens.json` and shows each component with the prototype's own classes.
 
-- **3D globe** (three.js) with real sun lighting, a day/night terminator, an atmosphere rim and a star field
-- **Mission clock** with **LIVE** and **SIM** modes. SIM runs an accelerated clock (1×, 60×, 300×, 1200×) with pause and jump-to-now, so you can watch passes and weather play out
-- **Catalog** of 10 Earth-observation satellites, filterable by sensor type (optical, SAR, lidar), each showing cloud cover directly beneath it
-- **Below tab**: cloud cover, air temperature, wind, precipitation, sun elevation and local solar time at the sub-satellite point, plus a 24-minute along-track cloud strip
-- **Next pass tab**: AOS, LOS, max elevation and duration over the ground station (default Seattle), with an **imaging outlook** that combines the cloud forecast at AOS with sun angle and sensor type. SAR is all-weather; optical needs daylight and clear sky; lidar stops at cloud tops
-- **Orbit tab**: inclination, period, apogee/perigee, eccentricity, RAAN, argument of perigee, mean anomaly, TLE epoch and age
-- **Layers**: Blue Marble or yesterday's true-color mosaic from Terra MODIS, Suomi NPP VIIRS or NOAA-20 VIIRS (NASA GIBS); a weather overlay (GPM IMERG precipitation in LIVE, simulated clouds in SIM); day/night; sensor swath
-- **2D ground track** with night shading and swath band, expandable in place
-- **Conjunction alerts** for tracked pairs within 900 km
-- **Update TLEs** pulls current elements from [CelesTrak](https://celestrak.org)
+If a live source can't be reached, that piece switches to the model, a toast says so once, and the value is marked as simulated in amber. The bundled TLEs are illustrative (2024-01-01 epoch) until you press **Update TLEs**. Conjunctions are a center-to-center distance check between tracked objects only: a visualization, not a collision-screening tool. Pass times use a 30-second step, so AOS and LOS are accurate to about ±30 s.
 
-## Data sources
+## Quick start
+    git clone https://github.com/createdbyjerry/leo-tracker.git
+    cd leo-tracker
+    npm start        # http://localhost:8080
 
-| Data | LIVE mode | SIM mode / fallback |
-| --- | --- | --- |
-| Clock | Real UTC | Accelerated clock |
-| Weather under satellites, along-track strip | [Open-Meteo](https://open-meteo.com) current conditions (no key) | Procedural cloud model |
-| Cloud forecast at AOS | Open-Meteo hourly forecast for the ground station | Procedural cloud model |
-| Globe weather overlay | [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/) `IMERG_Precipitation_Rate` | Procedural cloud model, lit by the sun |
-| Base imagery | NASA GIBS daily corrected-reflectance mosaics (yesterday, UTC) | same |
-| Orbital elements | CelesTrak GP API on demand | bundled demo TLEs |
+Open `/` for the prototype and `/design-system/` for the design system. Use a server rather than opening the files directly: browsers block ES modules, the token fetch and the globe texture on `file://`.
 
-If a live source can't be reached, the app switches that piece to the model, shows a toast once, and marks the value as simulated (amber dot, `·sim` suffix). Switching SIM → LIVE retries the live sources.
+## Design tokens
+Edit `tokens/tokens.json`, run `npm run tokens:build`, commit both files.
+CI fails if `tokens.css` is stale. `npm run tokens:watch` rebuilds on every save.
 
-The **procedural cloud model** is deterministic in time: value-noise fBm on a cylinder (so longitude wraps), advected eastward in the mid-latitudes and westward in the tropics, and biased by a cloud climatology (wet ITCZ, dry subtropics, cloudy storm tracks). The globe texture, the along-track strip and the AOS forecast all sample the same field, so they agree.
+175 tokens in eleven groups: palette (`c-`), semantic, status and weather colors (`color-`), 3D scene (`scene-`), typography (`font-`, `fs-`, `lh-`, `ls-`), spacing (`space-`), radius (`radius-`), shadow and effects (`shadow-`, `glow-`, `blur-`), layout (`z-`, `bp-`, `size-`) and motion (`motion-`). `{name}` references compile to `var(--name)`, and palette colors used in translucent fills have an `-rgb` twin, so `rgba(var(--color-accent-selected-rgb), 0.4)` works. Three media blocks narrow the panels below 1180px, set the phone map height below 760px and zero the transitions for `prefers-reduced-motion`.
 
-## Repository structure
+three.js can't read CSS, so `assets/js/main.js` reads the `scene-` and weather colors from the computed CSS custom properties at start-up.
 
+## Project structure
 ```
-.
-├── index.html                  # The tracker prototype
-├── design-system.html          # Token + component reference
+leo-tracker/
+├── .github/
+│   └── workflows/
+│       ├── ci.yml                CI: npm run tokens:check on pushes to main and pull requests
+│       └── pages.yml             Deploys main to GitHub Pages
 ├── assets/
 │   ├── css/
-│   │   ├── tokens.css          # GENERATED — do not edit
-│   │   ├── orbital-watch.css   # Prototype styles (also used by the design-system specimens)
-│   │   └── design-system.css   # Design-system page styles
-│   ├── js/
-│   │   ├── tokens.js           # GENERATED — do not edit
-│   │   ├── orbital-watch.js    # Prototype logic (scene, propagation, weather, UI)
-│   │   └── design-system.js    # Renders token tables from tokens.js
-│   └── img/
-│       └── earth_atmos_2048.jpg
-├── tokens/
-│   └── tokens.json             # Single source of truth for design tokens
+│   │   ├── tokens.css            Generated from tokens/tokens.json. Don't edit
+│   │   ├── base.css              Page defaults, focus ring, reduced motion
+│   │   ├── components.css        Component library, shared by the prototype and the design system
+│   │   ├── app.css               Prototype layout: full-bleed globe, floating panels, phone column
+│   │   └── design-system.css     Design system page layout
+│   ├── images/
+│   │   ├── earth-atmos.webp      Globe and ground-track texture
+│   │   └── favicon.svg
+│   └── js/
+│       ├── main.js               Prototype entry: scene, propagation, weather, UI
+│       └── design-system.js      Design system entry: renders tokens from tokens/tokens.json
+├── design-system/
+│   └── index.html                The design system
+├── docs/
+│   ├── og-image.png              Link preview, 1200×630
+│   └── screenshot.png            README screenshot, 1600×900
 ├── scripts/
-│   └── build-tokens.js         # tokens.json → tokens.css + tokens.js
-├── .github/workflows/pages.yml # Build + deploy to GitHub Pages
-├── package.json
-└── .nojekyll
+│   └── build-tokens.mjs          Token compiler (--check, --watch), zero dependencies
+├── tokens/
+│   └── tokens.json               Design tokens: the single source of truth
+├── .editorconfig
+├── .gitignore
+├── .nojekyll
+├── .nvmrc
+├── CHANGELOG.md
+├── LICENSE
+├── README.md
+├── index.html                    The prototype
+└── package.json
 ```
 
-## Running locally
+## Deploy
+Pushing to `main` deploys to GitHub Pages through `.github/workflows/pages.yml`.
 
-The pages are plain static files, but they **must be served over HTTP**. Opening `index.html` directly from disk (`file://`) blocks the globe texture via CORS.
+## Tech stack
+Plain HTML, CSS and JavaScript (ES modules, no framework, no bundler). [Three.js](https://threejs.org/) 0.187.0 through an importmap from jsDelivr, with OrbitControls from `three/addons/`. [satellite.js](https://github.com/shashwatak/satellite-js) 7.2.0 for SGP4 propagation, through the same importmap (upgraded from 5.0.0: the only change the app needed is that `propagate()` now returns `null` on failure). Node 24 (see `.nvmrc`) only to build tokens and run the local server.
 
-```bash
-# any of these, from the repo root
-npm run serve                 # uses npx serve
-python3 -m http.server 8000   # then open http://localhost:8000
-```
+Behavior is tuned in the `CONFIG` object at the top of `assets/js/main.js`: ground station, conjunction threshold, pass search window and step, refresh rates, strip resolution and the GIBS precipitation layer. The catalog is the `SATELLITES` array in the same file. Colors are not set there; they come from tokens.
 
-No `npm install` is needed. Node is only used for the token build script, which has zero dependencies.
-
-## Design tokens (v2)
-
-All colors, type, spacing, radii, glass values, layout dimensions, z-layers and motion timings live in **`tokens/tokens.json`**. A build script turns that file into two generated outputs:
-
-| Output | Used by | Contents |
-| --- | --- | --- |
-| `assets/css/tokens.css` | Both pages' stylesheets | `:root { --token-name: value; }` |
-| `assets/js/tokens.js` | `orbital-watch.js` (three.js colors, cloud ramp), `design-system.js` (token tables) | `window.OW_TOKENS = { values, list }` |
-
-### Color tiers
-
-1. **`palette`** (`--p-*`): raw primitives such as `--p-signal`, `--p-flare`, `--p-ink-950`. Never used directly by components.
-2. **Semantic** tokens alias into the palette:
-   - `color` (no prefix): surfaces, lines, accents, text, e.g. `--accent-selected: var(--p-signal)`
-   - `status` (`--status-ok | warn | alert | info`): state, kept separate from the accents
-   - `wx` (`--wx-clear | partly | overcast | precip | night | sar`): the cloud-cover ramp and sensing colors
-
-Change a palette value and every semantic token that points at it follows.
-
-### Other groups
-
-`font` (Plex Mono, Plex Sans, Plex Sans Condensed) · `fw` · `fs` · `tracking` · `space` (1–12) · `radius` · `glass` · `shadow` · `layout` · `z` · `motion`.
-
-### Workflow
-
-```bash
-# 1. edit tokens/tokens.json
-# 2. regenerate
-npm run build:tokens
-# 3. commit the JSON *and* the two generated files
-```
-
-`npm run check:tokens` exits non-zero if the generated files don't match the JSON, which is useful as a pre-commit hook. The deploy workflow also rebuilds tokens before publishing.
-
-### Token format
-
-The file follows a small subset of the [W3C Design Tokens draft](https://tr.designtokens.org/format/):
-
-```json
-{
-  "fs": {
-    "$type": "fontSize",
-    "sm": { "$value": "12px", "$description": "Buttons, hints, legend" }
-  }
-}
-```
-
-- **A token** is any object with a `$value`. Keys starting with `$` are metadata.
-- **CSS name** is `--<group>-<key>` (e.g. `fs.sm` → `--fs-sm`). Override the prefix with `"$cssPrefix"` on the group: `color` uses `""`, `palette` uses `"p"`.
-- **`$type`** can be set per token or once on the group.
-- **`"$rgb": true`** on a hex color (or an alias that resolves to one) also emits `--<name>-rgb: r, g, b`, so CSS can use `rgba(var(--accent-selected-rgb), 0.4)`.
-- **Aliases**: a value like `"{palette.signal}"` references another token. CSS gets `var(--p-signal)`; JS gets the resolved `#3dfc9b`.
-- **`$description`** is written as a CSS comment and shown on the design-system page.
-
-Adding a new group needs no code changes. It appears in CSS and in the "Surface, layout, depth & motion" table on the design-system page.
-
-## Deploying to GitHub Pages
-
-The included workflow (`.github/workflows/pages.yml`) builds tokens, stages the site and deploys it on every push to `main`.
-
-1. Push the repo to GitHub with `main` as the default branch.
-2. Go to **Settings → Pages** and set **Source** to **GitHub Actions**.
-3. Push (or run the workflow manually from the **Actions** tab). The site URL appears in the workflow summary.
-
-Pull requests run the build but don't deploy.
-
-**Prefer no Actions?** Set Pages **Source** to **Deploy from a branch → `main` / root**. That works because the generated token files are committed; just run `npm run build:tokens` before pushing.
-
-## Configuration
-
-Tweak behavior in the `CONFIG` object at the top of `assets/js/orbital-watch.js`:
-
-| Option | Default | What it does |
-| --- | --- | --- |
-| `groundStation` | Seattle | Name, lat/lon (deg) and altitude (km) used for pass prediction and the AOS cloud forecast |
-| `conjunctionThresholdKm` | `900` | Distance under which a pair is listed as a conjunction |
-| `passSearchHours` / `passStepSec` | `48` / `30` | How far ahead and how finely to search for passes |
-| `propagationIntervalMs` / `simPropagationIntervalMs` | `1000` / `100` | Position update rate in LIVE and fast-forward SIM |
-| `defaultSimSpeed` | `60` | Clock rate when switching to SIM |
-| `belowRefreshSec` / `catalogRefreshSec` | `60` / `120` | How often Open-Meteo is polled for the selected satellite and the whole catalog |
-| `stripCells` / `stripMinutes` | `12` / `24` | Resolution and length of the along-track cloud strip |
-| `gibsPrecipLayer` | `IMERG_Precipitation_Rate` | Any transparent GIBS layer works as the LIVE weather overlay |
-
-Colors are **not** set here; they come from tokens. To change the catalog, edit the `SATELLITES` array (name, designator, NORAD ID, `sensor`, `instrument`, `swathKm`, TLE lines). Base-imagery options are the `<input name="base">` values in `index.html`: any daily GIBS layer ID works.
-
-## Data and limitations
-
-- **Default TLEs are illustrative**, with a 2024-01-01 epoch, and the Orbit tab flags them as stale. Positions are plausible but not real until you press **Update TLEs**.
-- **Live weather** uses Open-Meteo *current conditions* along the next 24 minutes of track, not a forecast for the exact minute the satellite arrives. Open-Meteo is free for non-commercial use.
-- **Swath width** on the 2D map is drawn at its equatorial scale, so it's approximate at high latitudes.
-- **Conjunctions** are an instantaneous center-to-center distance check between tracked objects only. This is a visualization, not a collision-screening tool.
-- **Pass prediction** uses a 30-second step with a 0° elevation mask, so AOS/LOS times are accurate to roughly ±30 s.
-
-## Third-party dependencies
-
-Loaded at runtime, nothing to install:
-
-- [three.js](https://threejs.org) r128 and its `OrbitControls` (MIT)
-- [satellite.js](https://github.com/shashwatak/satellite-js) 5.0.0 (MIT) for SGP4 propagation
-- [IBM Plex](https://github.com/IBM/plex) Mono, Sans and Sans Condensed via Google Fonts (OFL)
-- Data: CelesTrak, Open-Meteo (CC BY 4.0, attribution required), NASA GIBS (public domain)
-
-The globe texture `assets/img/earth_atmos_2048.jpg` is copied from the [three.js examples](https://github.com/mrdoob/three.js/tree/r128/examples/textures/planets). NASA's [Blue Marble](https://visibleearth.nasa.gov/collection/1484/blue-marble) imagery is a drop-in replacement with clear public-domain terms; keep the equirectangular 2:1 ratio and the same filename.
+## Credits
+- [Three.js](https://threejs.org/) (MIT) and [satellite.js](https://github.com/shashwatak/satellite-js) (MIT), served by [jsDelivr](https://www.jsdelivr.com/).
+- [IBM Plex](https://github.com/IBM/plex) Mono, Sans and Sans Condensed (SIL Open Font License) from Google Fonts.
+- Data: orbital elements from [CelesTrak](https://celestrak.org), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0), imagery and precipitation from [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/) (public domain).
+- The globe texture `assets/images/earth-atmos.webp` is converted from `earth_atmos_2048.jpg` in the [three.js examples](https://github.com/mrdoob/three.js/tree/r128/examples/textures/planets); it is not covered by the art notice below.
 
 ## License
-
-Add a license of your choice (e.g. MIT) as `LICENSE` before making the repo public.
+Code: [MIT](LICENSE). Art, 3D models and images: © Jerry Borunda, all rights reserved.

@@ -1,132 +1,124 @@
-/* Orbital Watch — design system page
- * Renders the token sections from window.OW_TOKENS (assets/js/tokens.js),
- * so anything added to tokens/tokens.json shows up here after a rebuild. */
-(function () {
-  "use strict";
+/* Orbital Watch: design system page (ES module entry for design-system/index.html).
+ * Reads tokens/tokens.json at load and renders every group, so the page can't drift from the source.
+ * Live values come from the CSS custom properties in tokens.css. */
 
-  const data = window.OW_TOKENS;
-  if (!data || !Array.isArray(data.list)) {
-    document.querySelectorAll("[data-ds]").forEach((el) => {
-      el.textContent = "Token data missing — run `npm run build:tokens` to generate assets/js/tokens.js.";
-    });
-    return;
-  }
+const TOKENS_URL = new URL("../../tokens/tokens.json", import.meta.url);
+const rootStyle = getComputedStyle(document.documentElement);
+const cssValue = (name) => rootStyle.getPropertyValue("--" + name).trim();
+const cssVar = (name) => "var(--" + name + ")";
 
-  // Groups with a dedicated section; everything else lands in the table at the bottom.
-  const KNOWN = ["palette", "color", "status", "wx", "font", "fw", "fs", "tracking", "space", "radius"];
-  const tokens = data.list;
-  const byGroup = (g) => tokens.filter((t) => t.group === g);
-  const others = tokens.filter((t) => !KNOWN.includes(t.group));
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function mount(key, nodes) {
+  const host = document.querySelector('[data-ds="' + key + '"]');
+  if (host) host.replaceChildren(...nodes);
+}
+// "{c-signal}" -> "{c-signal} → #3dfc9b"; plain values are shown as written
+function valueLabel(t) {
+  if (!/\{[a-z0-9-]+\}/.test(t.value)) return t.value;
+  const resolved = cssValue(t.name);
+  return resolved && resolved !== t.value ? t.value + " → " + resolved : t.value;
+}
 
-  function el(tag, cls, text) {
-    const node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  }
-  const cssVar = (t) => "var(--" + t.name + ")";
-  const valueLabel = (t) => (t.alias ? "{" + t.alias + "} → " : "") + t.value;
-  function mount(key, nodes) {
-    const host = document.querySelector('[data-ds="' + key + '"]');
-    if (host) nodes.forEach((n) => host.appendChild(n));
-  }
+function swatch(t, all) {
+  const s = el("div", "ds-swatch");
+  const chip = el("div", "ds-swatch-color");
+  const fill = el("i");
+  fill.style.background = cssVar(t.name);
+  chip.append(fill);
+  const meta = el("div", "ds-swatch-meta");
+  meta.append(el("span", "ds-swatch-name", "--" + t.name), el("span", "ds-swatch-value", valueLabel(t)));
+  if (all.has(t.name + "-rgb")) meta.append(el("span", "ds-swatch-value", "--" + t.name + "-rgb: " + cssValue(t.name + "-rgb")));
+  if (t.description) meta.append(el("span", "ds-swatch-desc", t.description));
+  s.append(chip, meta);
+  return s;
+}
 
-  // Color swatches (palette, semantic, status, weather)
-  function swatch(t) {
-    const s = el("div", "ds-swatch");
-    const chip = el("div", "ds-swatch-color");
-    const fill = el("i");
-    fill.style.background = cssVar(t);
-    chip.appendChild(fill);
-    const meta = el("div", "ds-swatch-meta");
-    meta.append(el("span", "ds-swatch-name", "--" + t.name), el("span", "ds-swatch-value", valueLabel(t)));
-    if (t.description) meta.append(el("span", "ds-swatch-desc", t.description));
-    s.append(chip, meta);
-    return s;
-  }
-  ["palette", "color", "status", "wx"].forEach((g) => mount(g, byGroup(g).map(swatch)));
+function typeRow(t, sample, styles) {
+  const row = el("div", "ds-type-row");
+  const span = el("span", "ds-type-sample", sample);
+  Object.assign(span.style, styles);
+  row.append(el("span", "ds-type-label", "--" + t.name + " / " + t.value), span);
+  return row;
+}
 
-  // Font families
-  mount("font", byGroup("font").map((t) => {
+function render(source) {
+  const groups = new Map(source.groups.map((g) => [g.id, Object.entries(g.tokens).map(([name, t]) => ({ name, group: g.id, ...t }))]));
+  const all = new Set([...groups.values()].flat().map((t) => t.name));
+  const group = (id) => groups.get(id) || [];
+  const notRgb = (t) => !t.name.endsWith("-rgb");
+
+  // Colors: palette, semantic, status, weather, 3D scene. "-rgb" twins are listed on their swatch.
+  ["palette", "semantic", "status", "weather", "scene"].forEach((id) => mount(id, group(id).filter(notRgb).map((t) => swatch(t, all))));
+
+  // Typography
+  const typo = group("typography");
+  const byPrefix = (p) => typo.filter((t) => t.name.startsWith(p));
+  mount("font", typo.filter((t) => t.type === "font-family").map((t) => {
     const card = el("div", "ds-font-card");
-    const glyphs = el("div", "ds-font-card__glyphs", t.name === "font-condensed" ? "TARGET LOCK" : "Aa 705.2 km");
-    glyphs.style.fontFamily = cssVar(t);
-    if (t.name === "font-condensed") { glyphs.style.fontWeight = "600"; glyphs.style.letterSpacing = "0.14em"; glyphs.style.fontSize = "26px"; }
-    card.append(glyphs, el("span", "ds-font-card__name", "--" + t.name + " · " + t.value.split(",")[0].replace(/'/g, "")), el("span", "ds-font-card__use", t.description));
+    const caps = t.name === "font-condensed";
+    const glyphs = el("div", "ds-font-card__glyphs" + (caps ? " ds-glyphs-caps" : ""), caps ? "TARGET LOCK" : "Aa 705.2 km");
+    glyphs.style.fontFamily = cssVar(t.name);
+    card.append(glyphs, el("span", "ds-font-card__name", "--" + t.name + " · " + t.value.split(",")[0].replace(/'/g, "")), el("span", "ds-font-card__use", t.description || ""));
     return card;
   }));
+  mount("fs", byPrefix("fs-").map((t) => typeRow(t, t.description || "The quick brown fox", { fontSize: cssVar(t.name), fontFamily: cssVar("font-mono") })));
+  mount("lh", byPrefix("lh-").map((t) => typeRow(t, (t.description || "Line height") + ". A second line shows the leading between rows of text.", { lineHeight: cssVar(t.name), maxWidth: "28ch" })));
+  mount("font-weight", byPrefix("font-weight-").map((t) => typeRow(t, "LANDSAT 9 · 7.51 km/s", { fontWeight: cssVar(t.name), fontFamily: cssVar("font-mono") })));
+  mount("ls", byPrefix("ls-").map((t) => typeRow(t, t.description || "LETTER SPACING", {
+    letterSpacing: cssVar(t.name), fontFamily: cssVar("font-condensed"), fontWeight: cssVar("font-weight-semibold"), textTransform: "uppercase"
+  })));
 
-  // Type scale
-  mount("fs", byGroup("fs").map((t) => {
-    const row = el("div", "ds-type-row");
-    const sample = el("span", "ds-type-sample", t.description || "The quick brown fox");
-    sample.style.fontSize = cssVar(t);
-    sample.style.fontFamily = "var(--font-mono)";
-    row.append(el("span", "ds-type-label", "--" + t.name + " / " + t.value), sample);
-    return row;
-  }));
-
-  // Weights and tracking
-  mount("fw", byGroup("fw").map((t) => {
-    const row = el("div", "ds-type-row");
-    const sample = el("span", "ds-type-sample", "LANDSAT 9 · 7.51 km/s");
-    sample.style.fontWeight = cssVar(t);
-    sample.style.fontFamily = "var(--font-mono)";
-    row.append(el("span", "ds-type-label", "--" + t.name + " / " + t.value), sample);
-    return row;
-  }));
-  mount("tracking", byGroup("tracking").map((t) => {
-    const row = el("div", "ds-type-row");
-    const sample = el("span", "ds-type-sample", t.description || "LETTER SPACING");
-    sample.style.letterSpacing = cssVar(t);
-    sample.style.fontFamily = "var(--font-condensed)";
-    sample.style.fontWeight = "600";
-    sample.style.textTransform = "uppercase";
-    row.append(el("span", "ds-type-label", "--" + t.name + " / " + t.value), sample);
-    return row;
-  }));
-
-  // Spacing
-  mount("space", byGroup("space").map((t) => {
+  // Spacing and radius
+  mount("spacing", group("spacing").map((t) => {
     const row = el("div", "ds-space-row");
     const bar = el("span", "ds-space-bar");
-    bar.style.width = cssVar(t);
-    row.append(el("span", "ds-type-label", "--" + t.name + " / " + t.value), bar);
+    bar.style.width = cssVar(t.name);
+    row.append(el("span", "ds-type-label", "--" + t.name + " / " + valueLabel(t)), bar);
     return row;
   }));
-
-  // Radius
-  mount("radius", byGroup("radius").map((t) => {
+  mount("radius", group("radius").map((t) => {
     const sample = el("div", "ds-radius-sample");
-    sample.style.borderRadius = cssVar(t);
-    sample.append(el("span", null, "--" + t.name + " / " + t.value));
+    sample.style.borderRadius = cssVar(t.name);
     sample.title = t.description || "";
+    sample.append(el("span", null, "--" + t.name + " / " + t.value));
     return sample;
   }));
 
-  // Everything else (glass, shadow, layout, z, motion, and any new groups), grouped
-  let lastGroup = null;
+  // Everything without a visual specimen: effects, layout, motion, plus any group added later
+  const shown = new Set(["palette", "semantic", "status", "weather", "scene", "typography", "spacing", "radius"]);
   const rows = [];
-  others.forEach((t) => {
-    if (t.group !== lastGroup) { rows.push(el("div", "ds-token-group", t.group)); lastGroup = t.group; }
-    const row = el("div", "ds-token-row");
-    row.append(
-      el("span", "ds-type-label", "--" + t.name),
-      el("span", "ds-token-value", valueLabel(t)),
-      el("span", "ds-token-desc", t.description || "")
-    );
-    rows.push(row);
+  source.groups.filter((g) => !shown.has(g.id)).forEach((g) => {
+    rows.push(el("div", "ds-token-group", g.title));
+    group(g.id).forEach((t) => {
+      const row = el("div", "ds-token-row");
+      row.append(el("span", "ds-type-label", "--" + t.name), el("span", "ds-token-value", valueLabel(t)), el("span", "ds-token-desc", t.description || ""));
+      rows.push(row);
+    });
   });
   mount("other", rows);
 
-  // Specimen data colors: cloud-cover ramp from the wx tokens, same math as the app
-  const v = data.values;
-  const ramp = ["wx-clear-rgb", "wx-partly-rgb", "wx-overcast-rgb"].map((k) => (v[k] || "0, 0, 0").split(",").map(Number));
-  function cloudColor(pct) {
+  mount("media", (source.media || []).flatMap((m) => [
+    el("div", "ds-token-group", m.id + " · @media " + m.query),
+    ...Object.entries(m.tokens).map(([name, t]) => {
+      const row = el("div", "ds-token-row");
+      row.append(el("span", "ds-type-label", "--" + name), el("span", "ds-token-value", t.value), el("span", "ds-token-desc", "Base value: " + ([...groups.values()].flat().find((x) => x.name === name) || {}).value));
+      return row;
+    })
+  ]));
+}
+
+// Specimen data colors: the cloud-cover ramp from the weather tokens, same math as the prototype
+function paintSpecimens() {
+  const ramp = ["color-wx-clear-rgb", "color-wx-partly-rgb", "color-wx-overcast-rgb"].map((n) => (cssValue(n) || "0, 0, 0").split(",").map(Number));
+  const cloudColor = (pct) => {
     const t = Math.max(0, Math.min(1, pct / 100)) * 2, i = Math.min(1, Math.floor(t)), f = t - i;
-    const c = ramp[i].map((a, k) => Math.round(a + (ramp[i + 1][k] - a) * f));
-    return "rgb(" + c.join(",") + ")";
-  }
+    return "rgb(" + ramp[i].map((a, k) => Math.round(a + (ramp[i + 1][k] - a) * f)).join(",") + ")";
+  };
   document.querySelectorAll("[data-cc]").forEach((n) => {
     const pct = Number(n.dataset.cc);
     n.style.background = cloudColor(pct);
@@ -138,11 +130,22 @@
     n.style.strokeDashoffset = String(169.6 * (1 - pct / 100));
   });
   const strip = document.querySelector("[data-ds-strip]");
-  if (strip) [8, 12, 22, 35, 51, 72, 88, 96, 90, 64, 40, 26].forEach((pct, k) => {
-    const c = el("span");
+  if (strip) strip.replaceChildren(...[8, 12, 22, 35, 51, 72, 88, 96, 90, 64, 40, 26].map((pct, k) => {
+    const c = el("span", k > 8 ? "is-night" : null);
     c.style.background = cloudColor(pct);
-    if (k > 8) c.className = "is-night";
     c.title = pct + "% cloud";
-    strip.appendChild(c);
+    return c;
+  }));
+}
+
+paintSpecimens();
+try {
+  const res = await fetch(TOKENS_URL);
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  render(await res.json());
+} catch (err) {
+  console.error("[OrbitalWatch] Couldn't load tokens/tokens.json:", err);
+  document.querySelectorAll("[data-ds]").forEach((n) => {
+    n.textContent = "Couldn't load tokens/tokens.json. Serve the site over HTTP (npm start) rather than opening the file directly.";
   });
-})();
+}

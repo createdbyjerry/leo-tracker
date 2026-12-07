@@ -1,0 +1,80 @@
+/* Orbital Watch: prototype layout. Full-bleed globe with floating glass panels.
+ * Load after tokens.css, base.css and components.css. */
+
+#prototype-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 640px;
+  background: radial-gradient(ellipse at 50% 45%, var(--color-bg-halo) 0%, var(--color-bg-void) 62%);
+  overflow: hidden;
+}
+
+/* ---- Full-bleed HUD stage ---- */
+#prototype-wrapper .hud-main { position: absolute; inset: 0; }
+#prototype-wrapper #canvas-container { position: absolute; inset: 0; overflow: hidden; }
+#prototype-wrapper #canvas-container canvas { display: block; }
+#prototype-wrapper .scanline {
+  position: absolute; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--color-accent-selected-rgb), 0.5), transparent);
+  animation: ow-scan var(--motion-scan) linear infinite; pointer-events: none; z-index: var(--z-scan); opacity: 0.4;
+}
+@keyframes ow-scan {
+  0% { top: 4%; opacity: 0; } 8% { opacity: 0.5; } 50% { top: 96%; opacity: 0.5; } 58% { opacity: 0; } 100% { top: 96%; opacity: 0; }
+}
+
+/* ---- Mission Control (left) ---- */
+#prototype-wrapper .side-panel {
+  position: absolute; top: var(--space-inset); bottom: var(--space-inset); left: var(--space-inset); width: var(--size-panel);
+  padding: var(--space-8) var(--space-8) var(--space-6); overflow-y: auto; display: flex; flex-direction: column;
+  scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent;
+}
+
+/* ---- Right rail: clock + target, stacked above the ground-track map ---- */
+#prototype-wrapper .rail {
+  position: absolute; top: var(--space-inset); right: var(--space-inset); width: var(--size-rail);
+  bottom: calc(var(--size-map-height) + var(--space-inset) + var(--space-5));
+  display: flex; flex-direction: column; gap: var(--space-5); z-index: var(--z-panel); pointer-events: none;
+}
+#prototype-wrapper .rail > * { pointer-events: auto; }
+#prototype-wrapper .target-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+
+/* ---- Ground track (bottom right) ---- */
+#prototype-wrapper .map2d { position: absolute; right: var(--space-inset); bottom: var(--space-inset); width: var(--size-map-width); height: var(--size-map-height); }
+#prototype-wrapper .map2d.is-expanded {
+  width: min(var(--size-map-expanded-width), calc(100% - var(--size-panel) - var(--space-inset) * 3));
+  height: min(var(--size-map-expanded-height), calc(100% - var(--space-inset) * 2));
+  z-index: calc(var(--z-panel) + 1);
+}
+
+/* ---- Toast ---- */
+#prototype-wrapper .toast { position: absolute; left: 50%; bottom: calc(var(--space-inset) + var(--space-4)); transform: translateX(-50%); }
+
+@media (prefers-reduced-motion: reduce) {
+  #prototype-wrapper .scanline { display: none; }
+}
+
+/* ---- Responsive. Panel and map sizes switch in tokens.json (media "compact" and "phone");
+ * media queries can't read custom properties, so the breakpoints repeat --bp-compact and --bp-phone. ---- */
+@media (max-width: 1180px) {
+  #prototype-wrapper .key-stat__value { font-size: var(--fs-sm); }
+}
+/* Phone: globe pinned behind, panels scroll up over it as one column */
+@media (max-width: 760px) {
+  #prototype-wrapper { min-height: 0; }
+  #prototype-wrapper .hud-main { overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5) var(--space-5) var(--space-8); }
+  #prototype-wrapper #canvas-container { position: fixed; inset: 0; height: 62vh; }
+  #prototype-wrapper .rail { display: contents; }
+  #prototype-wrapper .clock-bar { position: sticky; top: 0; order: 0; flex-direction: row; flex-wrap: wrap; align-items: center; padding: var(--space-4) var(--space-6); gap: var(--space-4); }
+  #prototype-wrapper .clock-bar__time { flex-direction: column; align-items: flex-start; gap: 0; }
+  #prototype-wrapper .clock-bar__utc { font-size: var(--fs-md); }
+  #prototype-wrapper .segmented { flex: 1 1 120px; }
+  #prototype-wrapper .sim-controls { flex: 1 1 100%; }
+  #prototype-wrapper .target-panel { order: 1; margin-top: 46vh; overflow: visible; flex: none; }
+  #prototype-wrapper .side-panel--main { order: 2; position: static; width: auto; overflow: visible; flex: none; padding: var(--space-7); }
+  #prototype-wrapper .map2d, #prototype-wrapper .map2d.is-expanded { order: 3; position: relative; right: auto; bottom: auto; width: auto; height: var(--size-map-height); flex: none; }
+  #prototype-wrapper .map2d-head .hud-btn { display: none; }
+  #prototype-wrapper .layers__body { grid-template-columns: 1fr 1fr; }
+  #prototype-wrapper .toast { position: fixed; top: 76px; bottom: auto; }
+}

@@ -1,0 +1,21 @@
+/* Orbital Watch: page defaults shared by the prototype and the design system.
+ * Load order: tokens.css -> base.css -> components.css -> app.css or design-system.css. */
+
+html, body { margin: 0; background: var(--color-bg-void); }
+body { color-scheme: dark; }
+[hidden] { display: none !important; }
+
+#prototype-wrapper {
+  color: var(--color-text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
+#prototype-wrapper *, #prototype-wrapper *::before, #prototype-wrapper *::after { box-sizing: border-box; }
+#prototype-wrapper button { font: inherit; }
+:is(a, button, input, [tabindex]):focus-visible { outline: var(--space-1) solid var(--color-accent-selected); outline-offset: var(--space-1); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

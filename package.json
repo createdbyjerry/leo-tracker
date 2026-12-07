@@ -1,14 +1,18 @@
 {
-  "name": "orbital-watch",
-  "version": "2.0.0",
+  "name": "leo-tracker",
+  "version": "1.0.0",
   "private": true,
-  "description": "Real-time 3D tracker for Earth-observation satellites in LEO with live or simulated weather, plus its design system.",
+  "description": "3D tracker for Earth-observation satellites in low Earth orbit, with live weather and next-pass imaging outlook.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Jerry Borunda (https://www.createdbyjerry.com)",
+  "repository": "github:createdbyjerry/leo-tracker",
+  "homepage": "https://createdbyjerry.github.io/leo-tracker/",
+  "engines": { "node": ">=22" },
   "scripts": {
-    "build:tokens": "node scripts/build-tokens.js",
-    "check:tokens": "node scripts/build-tokens.js --check",
-    "serve": "npx --yes serve ."
-  },
-  "engines": {
-    "node": ">=16"
+    "start": "npx --yes http-server . -p 8080 -c-1",
+    "tokens:build": "node scripts/build-tokens.mjs",
+    "tokens:check": "node scripts/build-tokens.mjs --check",
+    "tokens:watch": "node scripts/build-tokens.mjs --watch"
   }
 }
